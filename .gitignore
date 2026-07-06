@@ -1,0 +1,21 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Database file (generated dynamically)
+database.db
+
+# Flask/development instance configurations
+instance/
+.webassets-cache
+.env
+
+# OS specific files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Splitter - Advanced Split & Analytics Dashboard</title>
+
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5.3.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Custom Premium CSS Theme overrides -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<div class="container py-5">
+
+    <!-- HEADER SECTION -->
+    <div class="text-center mb-5">
+        {% if logo_exists is not defined %}
+        <div class="mb-4 logo-wrapper">
+            <img src="{{ url_for('static', filename='images/logo.jpeg') }}" 
+                 alt="Expense Splitter Logo" 
+                 width="110" 
+                 height="110" 
+                 class="rounded-circle shadow-lg border border-2 border-secondary"
+                 style="object-fit: cover;">
+        </div>
+        {% endif %}
+        <h1 class="display-4 fw-extrabold mb-2">
+            <span class="gradient-text">💸 Expense Splitter</span>
+        </h1>
+        <p class="text-muted fs-5">
+            Fair splitting, detailed breakdown, and settlement reports for your group.
+        </p>
+    </div>
+
+    <!-- FLASH NOTIFICATIONS (ALERTS) -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="row justify-content-center mb-4">
+            <div class="col-12 col-xl-10">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow border-0" role="alert">
+                    <div class="d-flex align-items-center">
+                        {% if category == 'success' %}
+                        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                        {% elif category == 'danger' %}
+                        <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                        {% else %}
+                        <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+                        {% endif %}
+                        <div>{{ message }}</div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- ANALYTICS STATISTICS DASHBOARD -->
+    <div class="row g-4 mb-5">
+        <div class="col-md-4">
+            <div class="card stat-card shadow-sm h-100">
+                <div class="card-body d-flex flex-column justify-content-between p-4">
+                    <div class="fw-bold text-uppercase tracking-wider small mb-2" style="color: #818cf8;">
+                        <i class="bi bi-cash-stack me-1"></i> Total Expense
+                    </div>
+                    <div>
+                        <h2 class="display-6 fw-bold gradient-text">₹{{ stats.total_expense }}</h2>
+                        <p class="text-muted mb-0 small">Sum of payments across active expenses</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card stat-card shadow-sm h-100">
+                <div class="card-body d-flex flex-column justify-content-between p-4">
+                    <div class="fw-bold text-uppercase tracking-wider small mb-2" style="color: #38bdf8;">
+                        <i class="bi bi-people-fill me-1"></i> Active Members
+                    </div>
+                    <div>
+                        <h2 class="display-6 fw-bold text-info">{{ stats.members }}</h2>
+                        <p class="text-muted mb-0 small">Users involved in selected groups</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card stat-card stat-card-success shadow-sm h-100">
+                <div class="card-body d-flex flex-column justify-content-between p-4">
+                    <div class="fw-bold text-uppercase tracking-wider small mb-2" style="color: #fb7185;">
+                        <i class="bi bi-trophy-fill me-1"></i> Highest Spender
+                    </div>
+                    <div>
+                        <h2 class="display-6 fw-bold gradient-text-alt">{{ stats.highest_spender }}</h2>
+                        <p class="text-muted mb-0 small">Contributing highest value to expenses</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CORE FUNCTIONAL CONTROL MODULES -->
+    <div class="row g-4 mb-5">
+
+        <!-- LEFT COLUMN: CONTROLS & ADD EXPENSE FORM -->
+        <div class="col-lg-6">
+
+            <!-- SELECT / FILTER GROUP CARD -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3 d-flex align-items-center">
+                        <i class="bi bi-people-fill me-2 text-primary"></i> Select Active Group
+                    </h5>
+                    <form method="GET" action="/">
+                        <select name="group" class="form-select form-select-lg shadow-sm" onchange="this.form.submit()">
+                            <option value="">📁 Show All Groups</option>
+                            {% for g in groups %}
+                            <option value="{{ g.group_name }}" {% if selected_group == g.group_name %}selected{% endif %}>
+                                📁 {{ g.group_name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ADD EXPENSE CARD -->
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-4 d-flex align-items-center">
+                        <i class="bi bi-plus-circle-fill me-2 text-primary"></i> Record Expense
+                    </h5>
+                    <form action="/add" method="POST" id="expenseForm">
+                        <div class="row g-3">
+                            <!-- Existing Member Selection -->
+                            <div class="col-md-6">
+                                <label class="form-label">Existing Member</label>
+                                <select name="member" id="memberSelect" class="form-select">
+                                    <option value="">Select Member</option>
+                                    {% for m in members %}
+                                    <option value="{{ m }}">{{ m }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <!-- Add New Member -->
+                            <div class="col-md-6">
+                                <label class="form-label">Or Add New Member</label>
+                                <input type="text" name="new_member" id="newMemberInput" class="form-control" placeholder="Name (e.g. Rahul)">
+                            </div>
+
+                            <!-- Expense Amount -->
+                            <div class="col-md-6">
+                                <label class="form-label">Amount (₹)</label>
+                                <input type="number" step="0.01" min="0.01" name="amount" id="amountInput" class="form-control" required placeholder="0.00">
+                            </div>
+
+                            <!-- Category Selection -->
+                            <div class="col-md-6">
+                                <label class="form-label">Category</label>
+                                <select name="category" class="form-select">
+                                    <option value="Food">🍔 Food</option>
+                                    <option value="Travel">🚗 Travel</option>
+                                    <option value="Accommodation">🏨 Accommodation</option>
+                                    <option value="Entertainment">🎬 Entertainment</option>
+                                    <option value="Utilities">💡 Utilities / Bills</option>
+                                    <option value="Other" selected>💸 Other</option>
+                                </select>
+                            </div>
+
+                            <!-- Existing Group -->
+                            <div class="col-md-6">
+                                <label class="form-label">Existing Group</label>
+                                <select name="group" class="form-select">
+                                    <option value="">Select Group</option>
+                                    {% for g in groups %}
+                                    <option value="{{ g.group_name }}" {% if selected_group == g.group_name %}selected{% endif %}>
+                                        {{ g.group_name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <!-- New Group -->
+                            <div class="col-md-6">
+                                <label class="form-label">Or Create New Group</label>
+                                <input type="text" name="new_group" class="form-control" placeholder="Group Name (e.g. Goa Trip)" 
+                                       value="{{ selected_group if selected_group else '' }}">
+                            </div>
+
+                            <!-- Split Method -->
+                            <div class="col-12">
+                                <label class="form-label">Split Configuration</label>
+                                <select id="splitType" class="form-select">
+                                    <option value="equal">Equal Split (Equally among everyone)</option>
+                                    <option value="unequal">Unequal Split (Specify custom amounts)</option>
+                                </select>
+                            </div>
+
+                            <!-- Hidden Split Field (Calculated dynamically via JS) -->
+                            <input type="hidden" name="split" id="hiddenSplitField">
+
+                            <!-- Interactive Split Fields Wrapper -->
+                            <div class="col-12 d-none" id="splitContainer">
+                                <div class="card p-3 bg-dark bg-opacity-20 border border-secondary border-opacity-25">
+                                    <label class="form-label d-block border-bottom pb-2 mb-2 border-secondary border-opacity-25">
+                                        <i class="bi bi-calculator me-1 text-info"></i> Individual Shares
+                                    </label>
+                                    <div id="splitInputsList">
+                                        <!-- Rendered dynamically by script.js -->
+                                    </div>
+                                    <div id="splitStatus" class="d-none mt-2"></div>
+                                </div>
+                            </div>
+
+                            <!-- Form Submit Button -->
+                            <div class="col-12 mt-4">
+                                <button type="submit" id="submitBtn" class="btn btn-primary btn-lg w-100 shadow">
+                                    <i class="bi bi-check-circle me-1"></i> Add Expense
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN: CURRENT BALANCES, SETTLEMENT SUGGESTIONS & GRAPH VIEW -->
+        <div class="col-lg-6">
+
+            <!-- CURRENT BALANCES CARD -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3 d-flex align-items-center">
+                        <i class="bi bi-wallet2 me-2 text-primary"></i> Current Balances
+                    </h5>
+                    {% if balances %}
+                    <div style="max-height: 230px; overflow-y: auto; padding-right: 4px;">
+                        <ul class="list-group list-group-flush">
+                            {% for person, balance in balances.items() %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center border-0 px-0">
+                                <div class="fw-semibold">{{ person }}</div>
+                                {% if balance > 0.01 %}
+                                <span class="text-success fw-bold">
+                                    <i class="bi bi-arrow-up-right me-1"></i>+₹{{ balance|round(2) }}
+                                </span>
+                                {% elif balance < -0.01 %}
+                                <span class="text-danger fw-bold">
+                                    <i class="bi bi-arrow-down-left me-1"></i>-₹{{ (-balance)|round(2) }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted fw-bold">
+                                    ₹0.00
+                                </span>
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% else %}
+                    <div class="text-muted text-center py-3">No member balances to display.</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- SETTLEMENT SUGGESTIONS CARD -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3 d-flex align-items-center">
+                        <i class="bi bi-arrow-left-right me-2 text-primary"></i> Suggested Settlements
+                    </h5>
+                    {% if settlements %}
+                    <div style="max-height: 180px; overflow-y: auto; padding-right: 4px;">
+                        <ul class="list-group list-group-flush">
+                            {% for s in settlements %}
+                            <li class="list-group-item border-0 px-0 d-flex align-items-center">
+                                <span class="badge bg-success-subtle text-success me-2 rounded-circle p-1">
+                                    <i class="bi bi-arrow-right-short fs-6"></i>
+                                </span>
+                                <div class="fw-medium text-light">{{ s }}</div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-success border-0 shadow-sm d-flex align-items-center m-0" role="alert">
+                        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                        <div>Awesome! Everyone is fully settled.</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- REPORT DOWNLOAD CARD -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-body p-4 text-center">
+                    <a href="/download?group={{ selected_group or '' }}" class="btn btn-success btn-lg px-4 shadow">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Export PDF Report
+                    </a>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- DUAL VISUALIZATIONS CHARTS PANEL -->
+    <div class="row g-4 mb-5">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-4 d-flex align-items-center">
+                        <i class="bi bi-bar-chart-line-fill me-2 text-primary"></i> Net Balance Chart
+                    </h5>
+                    <div style="height: 250px; position: relative;">
+                        <canvas id="expenseChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-4 d-flex align-items-center">
+                        <i class="bi bi-pie-chart-fill me-2 text-primary"></i> Category Distribution
+                    </h5>
+                    <div id="categoryChartContainer" style="height: 250px; position: relative;">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXPENSE HISTORY LOG -->
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-4 d-flex align-items-center">
+                <i class="bi bi-clock-history me-2 text-primary"></i> Expense History
+            </h5>
+            {% if expenses %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Member</th>
+                            <th>Amount</th>
+                            <th>Category</th>
+                            <th>Group</th>
+                            <th>Split Type</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in expenses %}
+                        <tr>
+                            <td class="fw-semibold">{{ e.name }}</td>
+                            <td class="fw-bold text-info">₹{{ e.amount }}</td>
+                            <td>
+                                <span class="badge-category cat-{{ e.category|lower|replace(' ', '-') if e.category else 'other' }}">
+                                    {{ e.category if e.category else "Other" }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary bg-opacity-25 text-light px-2 py-1.5 rounded-3">
+                                    {{ e.group_name }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="text-muted small">
+                                    {% if e.split %}
+                                    <i class="bi bi-pie-chart me-1"></i> Unequal
+                                    {% else %}
+                                    <i class="bi bi-distribute-vertical me-1"></i> Equal
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="/delete/{{ e.id }}?group={{ selected_group or '' }}" class="btn btn-danger btn-sm text-white">
+                                    <i class="bi bi-trash-fill"></i> Delete
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info border-0 text-center py-4 m-0 shadow-sm" role="alert">
+                <i class="bi bi-info-circle-fill fs-4 d-block mb-2"></i>
+                No expenses logged under the current selection filter.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+<!-- Bootstrap 5 Bundle JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Pre-load existing members to global JS environment scope -->
+<script>
+    window.APP_MEMBERS = {{ members | tojson }};
+</script>
+
+<!-- Core client-side script validation -->
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+<!-- Chart Configurations script -->
+<script>
+    const labels = {{ balances.keys() | list | tojson }};
+    const values = {{ balances.values() | list | tojson }};
+
+    // Color code chart segments based on positive or negative balances
+    const backgroundColors = values.map(v => v > 0.01 ? 'rgba(16, 185, 129, 0.7)' : (v < -0.01 ? 'rgba(239, 68, 68, 0.7)' : 'rgba(156, 163, 175, 0.4)'));
+    const borderColors = values.map(v => v > 0.01 ? '#10b981' : (v < -0.01 ? '#ef4444' : '#9ca3af'));
+
+    // Net Balance chart (Bar)
+    if (labels.length > 0) {
+        new Chart(document.getElementById("expenseChart"), {
+            type: "bar",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Balance (₹)",
+                    data: values,
+                    backgroundColor: backgroundColors,
+                    borderColor: borderColors,
+                    borderWidth: 1.5,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        ticks: { color: '#9ca3af', font: { family: 'Outfit' } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#9ca3af', font: { family: 'Outfit' } }
+                    }
+                }
+            }
+        });
+    } else {
+        document.getElementById("expenseChart").parentElement.innerHTML = `<div class="d-flex align-items-center justify-content-center h-100 text-muted">No balance data logged.</div>`;
+    }
+
+    // Category Distribution Chart (Doughnut)
+    const catStats = {{ stats.categories | tojson }};
+    const catLabels = Object.keys(catStats);
+    const catValues = Object.values(catStats);
+
+    if (catLabels.length > 0) {
+        new Chart(document.getElementById("categoryChart"), {
+            type: "doughnut",
+            data: {
+                labels: catLabels,
+                datasets: [{
+                    data: catValues,
+                    backgroundColor: [
+                        'rgba(245, 158, 11, 0.75)',  // Food
+                        'rgba(59, 130, 246, 0.75)',  // Travel
+                        'rgba(168, 85, 247, 0.75)', // Accommodation
+                        'rgba(236, 72, 153, 0.75)', // Entertainment
+                        'rgba(16, 185, 129, 0.75)',  // Utilities
+                        'rgba(156, 163, 175, 0.75)'  // Other
+                    ],
+                    borderWidth: 1.5,
+                    borderColor: '#161b22'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { color: '#f3f4f6', font: { family: 'Outfit', size: 11 } }
+                    }
+                }
+            }
+        });
+    } else {
+        document.getElementById("categoryChartContainer").innerHTML = `<div class="d-flex align-items-center justify-content-center h-100 text-muted">No category data logged.</div>`;
+    }
+</script>
+
+</body>
+
+</html>
